@@ -173,6 +173,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         with torch.inference_mode():
             obs, _ = env.reset()
             org = u.scene.env_origins
+            bs_cmd = u.backswing_cmd.clone() if u.cfg.backswing_cmd[1] > 0 else None  # commanded backswing [m]
+            cmd = u.carry_cmd.clone() if u.cfg.carry_cmd[1] > 0 else None  # caddie carry [m]
             for t in range(T):
                 # read the sim directly: env caches are stale at frame 0
                 d = u.robot.data
@@ -347,6 +349,16 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             summary |= {f"mean_{k}": v.mean().item() for k, v in fl.items()}
             summary |= {"side_abs": fl["side"].abs().mean().item(), "curve_abs": fl["curve"].abs().mean().item(),
                         "carry_p10": fl["carry"].quantile(0.1).item(), "side_abs_p90": fl["side"].abs().quantile(0.9).item()}
+            if cmd is not None:
+                err = fl["carry"] - cmd[flown]
+                summary |= {"mean_cmd": cmd[flown].mean().item(), "carry_err_abs": err.abs().mean().item(),
+                            "carry_bias": err.mean().item(), "carry_err_sd": err.std().item() if len(err) > 1 else 0.0}
+        if bs_cmd is not None and hit.any():
+            miss = backswing[hit] - bs_cmd[hit]
+            summary |= {"mean_bs_cmd": bs_cmd[hit].mean().item(), "bs_err_abs": miss.abs().mean().item(), "bs_bias": miss.mean().item()}
+            if flown.sum() > 2:
+                c, k = bs_cmd[flown].cpu().numpy(), fl["carry"].cpu().numpy()
+                summary |= {"carry_per_bs": float(np.polyfit(c, k, 1)[0]), "carry_bs_corr": float(np.corrcoef(c, k)[0, 1])}
         print(
             f"[{ckpt.stem}] contact {summary['contact_rate']:.0%}  fell {summary['fell_rate']:.0%}  "
             f"leaned on the club {summary['cane_rate']:.0%}  "
@@ -414,6 +426,18 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 f"{summary['mean_axis_deg']:+.1f} deg  attack {summary['mean_attack_deg']:+.1f} deg  "
                 f"dynamic loft {summary['mean_dynamic_loft_deg']:.1f} deg  spin loft {summary['mean_spin_loft_deg']:.1f} deg"
             )
+            if cmd is not None:
+                print(
+                    f"    commanded carry {YD * summary['mean_cmd']:.0f} yd: off by {YD * summary['carry_err_abs']:.1f} yd "
+                    f"(mean {YD * summary['carry_bias']:+.1f}, sd {YD * summary['carry_err_sd']:.1f})"
+                )
+        if "mean_bs_cmd" in summary:
+            print(
+                f"    commanded backswing {summary['mean_bs_cmd']:.2f} m: the top off by {summary['bs_err_abs']:.2f} m "
+                f"(mean {summary['bs_bias']:+.2f})"
+                + (f", carry {YD * summary['carry_per_bs']:.0f} yd per m commanded (r {summary['carry_bs_corr']:.2f})"
+                   if "carry_per_bs" in summary else "")
+            )
 
         # every flown shot, for the viewer's chart [m, deg]; ftp picks its shape
         shots = None
@@ -421,6 +445,10 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             shots = {k: [round(x, 2) for x in fl[k].tolist()]
                      for k in ("carry", "side", "apex", "launch_deg", "land_deg", "total", "total_side", "run")}
             shots["ftp"] = [round(x, 1) for x in (face_path[flown, 0] - face_path[flown, 1]).tolist()]
+            if cmd is not None:
+                shots["cmd"] = [round(x, 2) for x in cmd[flown].tolist()]
+            if bs_cmd is not None:
+                shots["bs_cmd"] = [round(x, 3) for x in bs_cmd[flown].tolist()]
 
         episodes = []
         for i in picks:

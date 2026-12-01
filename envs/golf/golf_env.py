@@ -20,7 +20,7 @@ from isaaclab.utils.string import resolve_matching_names_values
 
 from .clubs import CLUBS
 from .golf_env_cfg import (
-    FAIRWAY_GRASS, FAIRWAY_HALF, FLIGHT_DISTANCE, FLIGHT_GROUND, FLIGHT_KEYS, FLIGHT_LAUNCH, GRASS, MPH, POST_YD, ROUGH, STRIKE_CLASSES, TRACER_CFG,
+    FAIRWAY_GRASS, FAIRWAY_HALF, GREEN_GRASS, OB_GRASS, FLIGHT_DISTANCE, FLIGHT_GROUND, FLIGHT_KEYS, FLIGHT_LAUNCH, GRASS, MPH, POST_YD, ROUGH, STRIKE_CLASSES, TRACER_CFG,
     TRACER_WIDTH, YD, GolfEnvCfg, apply_body, apply_club,
 )
 from .golfer import CLUB_BODY, LEAD_HAND, TRAIL_HAND
@@ -138,6 +138,9 @@ class GolfEnv(DirectRLEnv):
         )
         self.flight_out = torch.zeros(self.num_envs, len(FLIGHT_KEYS), device=self.device)
         self.launch_state = torch.zeros(self.num_envs, 7, device=self.device)  # flight frame: velocity, spin, ball height
+        self.carry_cmd = torch.zeros(self.num_envs, device=self.device)
+        self.backswing_cmd = torch.zeros(self.num_envs, device=self.device)
+        self._sample_commands(torch.arange(self.num_envs, device=self.device))
         assert self.cfg.flight or not (self.cfg.carry_weight or self.cfg.launch_weight or self.cfg.attack_weight), "flight pay needs env.flight"
         self.flight_path, self.trace_step = None, 0  # env 0's last flight (world points, seconds apart, flight time)
 
@@ -154,9 +157,70 @@ class GolfEnv(DirectRLEnv):
             f"observation_space={self.cfg.observation_space} but obs is {width} wide"
         )
 
+    def _sample_commands(self, env_ids: torch.Tensor) -> None:
+        for buf, (lo, hi) in ((self.carry_cmd, self.cfg.carry_cmd), (self.backswing_cmd, self.cfg.backswing_cmd)):
+            if hi > 0:
+                buf[env_ids] = sample_uniform(lo, hi, (len(env_ids),), self.device)
+
     def _setup_scene(self) -> None:
-        if self.cfg.fairway and (self.sim.has_gui or self.sim.has_offscreen_render):
+        if not (self.sim.has_gui or self.sim.has_offscreen_render):
+            return
+        if self.cfg.hole:
+            self._spawn_hole()
+        elif self.cfg.fairway:
             self._spawn_fairway()
+
+    def _spawn_hole(self) -> None:
+        # visual only, /World not cloned: the hole around env 0's golfer, who stays at its origin hitting +Y (play_shot.py)
+        from pxr import Gf, UsdGeom
+
+        from course.hole import Hole, triangulate
+
+        hole, stage = Hole.load(self.cfg.hole), sim_utils.get_current_stage()
+        ball = np.asarray(self.cfg.ball_pos[:2], dtype=float)
+
+        def place(pts):
+            return hole.to_local(pts, self.cfg.hole_ball, self.cfg.hole_aim_deg) + ball
+
+        def flat(name, xy, z, color):
+            path = f"/World/Hole/{name}"
+            m = UsdGeom.Mesh.Define(stage, path)
+            m.CreatePointsAttr([Gf.Vec3f(float(x), float(y), z) for x, y in xy])
+            tris = triangulate(xy)
+            m.CreateFaceVertexCountsAttr([3] * len(tris))
+            m.CreateFaceVertexIndicesAttr([int(i) for t in tris for i in t])
+            m.CreateNormalsAttr([Gf.Vec3f(0.0, 0.0, 1.0)] * len(xy))
+            m.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+            m.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+            mat = sim_utils.PreviewSurfaceCfg(diffuse_color=color, roughness=1.0)
+            mat.func(f"/World/Hole/Looks/{name}", mat)
+            sim_utils.bind_visual_material(path, f"/World/Hole/Looks/{name}")
+
+        def solid(name, cfg, pos):
+            cfg.func(f"/World/Hole/{name}", cfg, translation=tuple(float(v) for v in pos))
+
+        far = 600.0
+        flat("ob", ball + np.array([[-far, -far], [far, -far], [far, far], [-far, far]]), 0.001, OB_GRASS)
+        layers = (("in_bounds", 0.003, ROUGH), ("fairway", 0.005, FAIRWAY_GRASS), ("tee_box", 0.006, FAIRWAY_GRASS),
+                  ("green", 0.007, GREEN_GRASS))
+        for key, z, color in layers:
+            for i, poly in enumerate(hole.shapes[key]):
+                flat(f"{key}_{i}", place(poly), z, color)
+        # out-of-bounds stakes every 15 m along the boundary
+        for i, poly in enumerate(hole.shapes["in_bounds"]):
+            for j, (a, b) in enumerate(zip(poly, np.roll(poly, -1, axis=0))):
+                n = max(1, int(np.linalg.norm(b - a) // 15.0))
+                for k, xy in enumerate(place(a + np.outer(np.arange(n) / n, b - a))):
+                    solid(f"stake_{i}_{j}_{k}", sim_utils.CuboidCfg(size=(0.06, 0.06, 0.9),
+                          visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.95, 0.95, 0.95))), (*xy, 0.45))
+        pin = place(hole.pin)[0]
+        solid("cup", sim_utils.CylinderCfg(radius=0.054, height=0.002,
+              visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02))), (*pin, 0.0075))
+        solid("flagstick", sim_utils.CylinderCfg(radius=0.0125, height=2.13,
+              visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.95, 0.95, 0.9))), (*pin, 1.065))
+        solid("flag", sim_utils.CuboidCfg(size=(0.5, 0.01, 0.35),
+              visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.95, 0.85, 0.05), emissive_color=(0.3, 0.25, 0.0))),
+              (pin[0] + 0.26, pin[1], 1.95))
 
     def _spawn_fairway(self) -> None:
         # visual only, /World not cloned: the fairway goes on under the ball, the rough is raised, so nothing z-fights
@@ -518,6 +582,10 @@ class GolfEnv(DirectRLEnv):
             obs = torch.cat((obs, fl), dim=-1)
         if self.cfg.gravity_obs:
             obs = torch.cat((obs, self.robot.data.projected_gravity_b.torch[:, :2]), dim=-1)
+        if self.cfg.carry_cmd[1] > 0:
+            obs = torch.cat((obs, (self.carry_cmd / 50.0).view(-1, 1)), dim=-1)
+        if self.cfg.backswing_cmd[1] > 0:
+            obs = torch.cat((obs, (self.backswing_cmd / 2.0).view(-1, 1)), dim=-1)
         return {"policy": obs}
 
     def _get_rewards(self) -> torch.Tensor:
@@ -529,24 +597,25 @@ class GolfEnv(DirectRLEnv):
         aim = torch.ones_like(ball_speed)
         if self.cfg.aim_sigma > 0:
             aim = torch.exp(-(self.offline / self.cfg.aim_sigma) ** 2)
-        ball_speed = ball_speed * aim
+        quality = aim.clone()  # shot quality factors, shared by the ball pay and the commanded-carry pay
         if self.cfg.strike_pow > 0:
             # strike quality: an off-centre hit pays less than smash alone takes off
-            ball_speed = ball_speed * self.sweet**self.cfg.strike_pow
+            quality = quality * self.sweet**self.cfg.strike_pow
         if self.cfg.strike_bonus > 0:
-            ball_speed = ball_speed * (1.0 + self.cfg.strike_bonus * self.sweet)
+            quality = quality * (1.0 + self.cfg.strike_bonus * self.sweet)
         if self.cfg.side_sigma > 0:
             # where it lands, curve included
-            ball_speed = ball_speed * torch.exp(-(self.flight_out[:, FLIGHT_KEYS.index("side")] / self.cfg.side_sigma) ** 2)
+            quality = quality * torch.exp(-(self.flight_out[:, FLIGHT_KEYS.index("side")] / self.cfg.side_sigma) ** 2)
         if self.cfg.land_sigma > 0:
             side, carry = self.flight_out[:, FLIGHT_KEYS.index("side")], self.flight_out[:, FLIGHT_KEYS.index("carry")]
-            ball_speed = ball_speed * torch.exp(-(torch.rad2deg(torch.atan2(side, carry)) / self.cfg.land_sigma) ** 2)
+            quality = quality * torch.exp(-(torch.rad2deg(torch.atan2(side, carry)) / self.cfg.land_sigma) ** 2)
         if self.cfg.thin_sigma > 0:
             # strike height (thin)
-            ball_speed = ball_speed * torch.exp(-(torch.relu(self.edge_over) / self.cfg.thin_sigma) ** 2)
+            quality = quality * torch.exp(-(torch.relu(self.edge_over) / self.cfg.thin_sigma) ** 2)
         if self.cfg.fat_sigma > 0:
             # strike height (fat)
-            ball_speed = ball_speed * torch.exp(-(torch.relu(-self.leading_edge) / self.cfg.fat_sigma) ** 2)
+            quality = quality * torch.exp(-(torch.relu(-self.leading_edge) / self.cfg.fat_sigma) ** 2)
+        ball_speed = ball_speed * quality
         backwards = self.cfg.backwards_penalty * (self.new_hit & self.backwards).float() / self.step_dt
         gained = torch.relu(ball_speed - self.max_ball_speed)
         self.max_ball_speed = torch.maximum(self.max_ball_speed, ball_speed)
@@ -565,6 +634,10 @@ class GolfEnv(DirectRLEnv):
         carry = self.cfg.carry_weight * toward * ((1.0 - cfrac) * flown + cfrac * upright * finishing / self.step_dt)
         if self.cfg.carry_aim:
             carry = carry * aim
+        # commanded carry (partial swings), split like the carry pay; heavy-tailed so a far miss still points at the command
+        near_cmd = 1.0 / (1.0 + ((f[:, k("carry")] - self.carry_cmd) / self.cfg.carry_cmd_sigma) ** 2)
+        near_cmd = near_cmd * (self.impacted & ~self.backwards).float()  # a backwards hit carries 0, near a short command
+        cmd_pay = self.cfg.carry_cmd_weight * near_cmd * quality * ((1.0 - cfrac) * flown + cfrac * upright * finishing / self.step_dt)
         # launch angle
         lo_l, hi_l = self.cfg.launch_range
         launch = self.cfg.launch_weight * torch.clamp((f[:, k("launch_deg")] - lo_l) / (hi_l - lo_l), 0.0, 1.0) * flown
@@ -593,8 +666,10 @@ class GolfEnv(DirectRLEnv):
         dig = self.cfg.dig_weight * self.dig_step / self.step_dt
 
         # 2. wind up, capped; before impact only (the struck ball flies away from the head)
-        capped = torch.clamp(self.club_ball_dist, max=self.cfg.backswing_cap) * (~self.impacted).float()
+        cap = self.backswing_cmd if self.cfg.backswing_cmd[1] > 0 else torch.full_like(self.club_ball_dist, self.cfg.backswing_cap)
+        capped = torch.minimum(self.club_ball_dist, cap) * (~self.impacted).float()
         wind = self.cfg.backswing_weight * torch.relu(capped - self.backswing) / self.step_dt
+        overswing = self.cfg.overswing_weight * torch.relu(self.club_ball_dist - cap) * (~self.impacted).float()
         self.backswing = torch.maximum(self.backswing, capped)
 
         # 3. head speed near the ball
@@ -638,6 +713,8 @@ class GolfEnv(DirectRLEnv):
         log["Reward/ball_speed"] = ball_reward.mean()
         log["Reward/finish"] = finish.mean()
         log["Reward/carry"] = carry.mean()
+        log["Reward/carry_cmd"] = cmd_pay.mean()
+        log["Reward/overswing"] = -overswing.mean()
         log["Reward/launch"] = launch.mean()
         log["Reward/attack"] = attack.mean()
         log["Reward/hold"] = hold.mean()
@@ -679,6 +756,7 @@ class GolfEnv(DirectRLEnv):
         return self.step_dt * (
             ball_reward
             + carry
+            + cmd_pay
             + launch
             + attack
             + hold
@@ -688,6 +766,7 @@ class GolfEnv(DirectRLEnv):
             + shift
             + impact_shift
             + wind
+            - overswing
             + speed
             - takeaway
             - trail
@@ -751,6 +830,11 @@ class GolfEnv(DirectRLEnv):
             log["Metrics/backwards_rate"] = self.backwards[env_ids][struck].float().mean()
             log["Metrics/offline_deg"] = self.offline[env_ids][struck].abs().mean()
             log["Metrics/backswing_m"] = self.top_dist[env_ids][struck].mean()
+            if self.cfg.backswing_cmd[1] > 0:
+                miss = self.top_dist[env_ids][struck] - self.backswing_cmd[env_ids][struck]
+                log["Metrics/backswing_cmd_m"] = self.backswing_cmd[env_ids][struck].mean()
+                log["Metrics/backswing_err_m"] = miss.abs().mean()
+                log["Metrics/backswing_bias_m"] = miss.mean()
             log["Metrics/top_time"] = self.top_time[env_ids][struck].mean()
             log["Metrics/downswing_time"] = (self.impact_time - self.top_time)[env_ids][struck].mean()
             face, path = self.face_deg[env_ids][struck], self.path_deg[env_ids][struck]
@@ -777,11 +861,17 @@ class GolfEnv(DirectRLEnv):
                 log["Flight/curve_abs_yd"] = YD * f["curve"].abs().mean()
                 for k in FLIGHT_LAUNCH:
                     log[f"Flight/{k}"] = f[k].mean()
+                if self.cfg.carry_cmd[1] > 0:
+                    err = f["carry"] - self.carry_cmd[env_ids][flown]
+                    log["Metrics/carry_err_yd"] = YD * err.abs().mean()
+                    log["Metrics/carry_bias_yd"] = YD * err.mean()
+                    log["Metrics/carry_cmd_yd"] = YD * self.carry_cmd[env_ids][flown].mean()
 
         if self.ground:
             log["Metrics/dig_cm2"] = 1e4 * self.dig_total[env_ids].mean()
 
         super()._reset_idx(env_ids)
+        self._sample_commands(env_ids)
         index_fill_(self.actions, env_ids, 0.0)
         index_fill_(self.turf_pre, env_ids, 0.0)
         index_fill_(self.turf_factor, env_ids, 1.0)

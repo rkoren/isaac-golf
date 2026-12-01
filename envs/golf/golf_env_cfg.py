@@ -48,6 +48,7 @@ MUSCLE_VMAX = {
 GRASS = (0.30, 0.62, 0.22)
 FAIRWAY_GRASS, ROUGH = (0.17, 0.37, 0.11), (0.05, 0.15, 0.04)  # darker than GRASS: the dome light washes bare slabs out
 FAIRWAY_HALF = 15.0  # [m]
+GREEN_GRASS, OB_GRASS = (0.20, 0.47, 0.13), (0.11, 0.13, 0.07)  # a played hole (course/)
 POST_YD = (50, 100, 150, 200, 250, 300)  # yardage posts down the target line
 BALL_COLOR = (1.0, 0.1, 0.65)
 BALL_GLOW = (1.6, 0.1, 1.0)
@@ -60,7 +61,7 @@ TRACER_CFG = VisualizationMarkersCfg(
         visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.9, 0.04, 0.02), emissive_color=(0.9, 0.03, 0.0)),
     )},
 )
-TRACER_WIDTH = 0.005  # [m] radius per metre from the camera, so it reads the same width near and far
+TRACER_WIDTH = 0.005  # [m] radius per meter from the camera, so it reads the same width near and far
 
 
 @configclass
@@ -155,6 +156,9 @@ class GolfEnvCfg(DirectRLEnvCfg):
     tracer: bool = True                 # shot tracer on env 0 when rendering (GUI or --video); nothing headless
     fairway: bool = True                # rough strips and yardage posts when rendering; nothing headless
     tracer_flight_s: float = 2.0        # [s] the tracer plays each computed flight back over this long
+    hole: str = ""                      # course/holes/<name>.json drawn around the golfer when rendering, in place of the fairway
+    hole_ball: tuple = (0.0, 0.0)       # [m] the ball on that hole
+    hole_aim_deg: float = 0.0           # [deg] aim on the hole, + = right of its tee-to-pin line
     # aim based on golfer (left for a righty)
     target_dir: tuple[float, float, float] = (0.0, 1.0, 0.0)
 
@@ -169,6 +173,9 @@ class GolfEnvCfg(DirectRLEnvCfg):
     ball_speed_cap: float = 0.0         # [m/s] ball pay stops growing above this speed (a power target); 0 = off
     carry_aim: bool = False             # carry pay x the aim factor (aim_sigma), like launch_aim
     carry_frac: float = -1.0            # share of carry pay held for the upright finish (<0: finish_frac)
+    carry_cmd: tuple = (0.0, 0.0)       # [m] commanded carry range, one per episode at reset (+1 obs); (0, 0) = off
+    carry_cmd_weight: float = 0.0       # 1 / (1 + ((carry - cmd) / carry_cmd_sigma)^2) x the ball pay's quality factors, split like carry
+    carry_cmd_sigma: float = 5.0        # [m]
     launch_weight: float = 0.0          # once at impact: launch angle's share of the way across launch_range
     launch_range: tuple = (-10.0, 12.0) # [deg] launch angles worth nothing and full launch pay
     launch_aim: bool = False            # launch pay x the aim factor (aim_sigma): an open face can't buy loft
@@ -179,6 +186,8 @@ class GolfEnvCfg(DirectRLEnvCfg):
     speed_radius: float = 0.35          # "near the ball" band [m]
     backswing_weight: float = 0.6       # pay for winding up, capped so cannot farm it
     backswing_cap: float = 0.60         # [m] clubhead-ball distance worth paying
+    backswing_cmd: tuple = (0.0, 0.0)   # [m] commanded backswing range, one per episode (+1 obs), in place of backswing_cap; (0, 0) = off
+    overswing_weight: float = 0.0       # per m per second the clubhead is farther from the ball than backswing_cmd before impact
     takeaway_weight: float = 0.0        # per (m/s) per second: head speed above takeaway_speed while going back
     takeaway_speed: float = 4.5         # [m/s] ~10 mph, a real backswing's pace
     trail_hand_weight: float = 0.2      # encourage right hand on the grip
@@ -223,8 +232,8 @@ class GolfEnvCfg(DirectRLEnvCfg):
     # launch = smash x head speed into the face
     smash_max: float = 1.47             # driver, dead centre
     smash_min: float = 1.0              # topped, skulled, or back of head
-    smash_sigma_toe: float = 0.022      # [m] toe-heel falloff
-    smash_sigma_high: float = 0.011     # [m] up-down falloff (face is half as tall)
+    smash_sigma_toe: float | None = None   # [m] toe-heel falloff; None = the club's (clubs.py)
+    smash_sigma_high: float | None = None  # [m] up-down falloff; None = the club's
     face_launch_weight: float = 0.85    # start direction: face vs path
     flight: bool = True                 # Phase 2 flight per strike (launch angle, spin, curve, carry): metrics only
     flight_obs: bool = False            # observe the computed carry, side and launch after impact (+3 obs)
@@ -260,10 +269,12 @@ class GolfEnvCfg(DirectRLEnvCfg):
 
 
 def apply_club(cfg: GolfEnvCfg) -> None:
-    """Point the scene at cfg.club: golfer asset, address pose, ball, tee, smash ceiling."""
-    spec, addr = CLUBS[cfg.club], address(cfg.club, cfg.arms)
+    """Point the scene at cfg.club: golfer asset, address pose, ball, tee, smash ceiling and sweet spot"""
+    spec = CLUBS[cfg.club]
+    body = spec.body or cfg.club
+    addr = address(body, cfg.arms)
     robot = cfg.scene.robot
-    robot.spawn.usd_path = golfer_usd(cfg.club, cfg.wrist, cfg.arms)
+    robot.spawn.usd_path = golfer_usd(body, cfg.wrist, cfg.arms)
     robot.init_state.pos = tuple(addr["root_pos"])
     robot.init_state.rot = tuple(addr["root_rot"])
     robot.init_state.joint_pos = addr["joint_pos"]
@@ -278,6 +289,10 @@ def apply_club(cfg: GolfEnvCfg) -> None:
     else:
         cfg.scene.tee = None
     cfg.smash_max = spec.smash_max
+    if cfg.smash_sigma_toe is None:
+        cfg.smash_sigma_toe = spec.sweet_toe
+    if cfg.smash_sigma_high is None:
+        cfg.smash_sigma_high = spec.sweet_high
 
 
 def apply_body(cfg: GolfEnvCfg) -> None:
@@ -292,7 +307,8 @@ def apply_body(cfg: GolfEnvCfg) -> None:
     assert cfg.arms in ("stock", "full") and not (cfg.wrist and cfg.arms == "full"), "env.arms=full has its own wrists"
     joints = FULL_JOINTS if cfg.arms == "full" else 22 if cfg.wrist else 21
     # per joint: position, velocity, last action plus 18 body, club and ball inputs
-    cfg.observation_space = 18 + 3 * joints + (3 if cfg.flight_obs else 0) + (2 if cfg.gravity_obs else 0)
+    cfg.observation_space = (18 + 3 * joints + (3 if cfg.flight_obs else 0) + (2 if cfg.gravity_obs else 0)
+                             + (1 if cfg.carry_cmd[1] > 0 else 0) + (1 if cfg.backswing_cmd[1] > 0 else 0))
     cfg.action_space = joints
     cfg.joint_gears = {
         **JOINT_GEARS, ".*_shin": cfg.knee_gear, ".*_waist.*": cfg.waist_gear, ".*_foot.*": cfg.ankle_gear,

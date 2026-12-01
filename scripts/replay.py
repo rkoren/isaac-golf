@@ -15,7 +15,11 @@ REPLAY = ("club", "wrist", "muscle", "muscle_k", "damping_scale", "leg_damping_s
 def replay_overrides(r: Path) -> list[str]:
     env_yaml = (r / "params" / "env.yaml").read_text(encoding="utf-8") if (r / "params" / "env.yaml").exists() else ""
     ov = [f"env.{k}={m.group(1)}" for k in REPLAY if (m := re.search(rf"^{k}: (\S+)", env_yaml, re.M))]
-    # runs before the knob only have the robot's nested value
+
+    for key in ("carry_cmd", "backswing_cmd"):
+        if (m := re.search(rf"^{key}:(?: !!python/tuple)?\n- (\S+)\n- (\S+)", env_yaml, re.M)) and float(m.group(2)) > 0:
+            ov.append(f"env.{key}=[{m.group(1)},{m.group(2)}]")
+
     if not any("max_depenetration_velocity" in o for o in ov) and (
         m := re.search(r"^\s+max_depenetration_velocity: ([\d.]+)", env_yaml, re.M)
     ):

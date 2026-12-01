@@ -1503,10 +1503,10 @@ path with a different vertical delivery:
 
 ### Paying for distance on the converged swing (`carry2`, `carry2_launch`)
 
-New knobs (off by default): `env.carry_weight` pays per metre of carry along the target line (the computed
+New knobs (off by default): `env.carry_weight` pays per meter of carry along the target line (the computed
 flight), split between impact and the finish like the ball pay (half × upright at the end of the 3 s window),
 added on top of the ball pay: replacing it would cut nearly all pay at once while every drive carries a yard,
-the stand-still trap of run 51. At 2 per metre, an 80 m drive would earn ~160 against ~115 of ball pay.
+the stand-still trap of run 51. At 2 per meter, an 80 m drive would earn ~160 against ~115 of ball pay.
 `env.launch_weight` pays once at impact for the launch angle's share of the way across `launch_range`
 (−10° to 12°), a ramp with a slope where carry has almost none (off a 9 cm tee, −6° to 0° adds ~4 m).
 
@@ -1837,7 +1837,7 @@ shift 20, fall 40) with carry 4/m × aim, 500 + 500 iterations: `wca4` at the de
   falling in the second stage.
 - **First guess, the discount.** PPO maximizes the return discounted by γ = 0.99 per 1/60 s step, an effective
   horizon of ~100 steps (1.7 s): pay 1 s after the strike is worth 0.99^60 = 0.55 of its face value at the strike,
-  3 s after it 0.99^180 = 0.16. Held for the end of the 3 s window, carry 4 is worth 4 × 0.16 = 0.66 per metre to
+  3 s after it 0.99^180 = 0.16. Held for the end of the 3 s window, carry 4 is worth 4 × 0.16 = 0.66 per meter to
   the strike, against 4 × (0.5 + 0.5 × 0.16) = 2.3 at the default split.
 - **Scaling the weight for it changed nothing** (`wcf14`, carry 14 held for the finish, 14 × 0.16 = 2.3, `wca4`'s):
   15% / 12% falls, launch +5.0° / +3.7°, carry 30 / 24 yd at 4690 / 5189, the same as `wcf4`. Finish-time carry pay
@@ -1938,7 +1938,7 @@ shift_weight=20`, aim 15, fat-shot loss, dig cost), then 500 more with fall 40. 
 (`ball_speed_weight=6`) throughout in place of carry's (`i7n`, with neither, stopped striking in the full-swing stage).
 - **`i7b`:** as above.
 - **`i7bk`:** plus `backswing_weight=50 backswing_cap=1.8` and `takeaway_weight=10`. The backswing pay is one-off
-  per metre of the farthest clubhead-ball distance, so up to 90 against ~180 of ball pay; at the default 0.6 it is
+  per meter of the farthest clubhead-ball distance, so up to 90 against ~180 of ball pay; at the default 0.6 it is
   worth under a point.
 
 Fixed first: the backswing pay kept paying after impact, because the struck sim ball flies away from the head.
@@ -2209,7 +2209,7 @@ Through impact (12 viewer swings, knee flexion 0° straight):
   points per swing against ~100 for the strike.
 - **What the policy can't sense:** it observed the torso's tilt as one number (the up-projection), not which way it
   tilts, and its only fixed reference was the live ball, which after impact flies off at ~38 m/s (gravity-free, never
-  stopped). Through the finish two of its position inputs read the ball tens of metres away and receding.
+  stopped). Through the finish two of its position inputs read the ball tens of meters away and receding.
 - **What the body can't do:** the ankles are 22.5 N·m on a 40.8 kg body (density 1000 over `humanoid.usda`'s shapes).
   On one foot that moves the centre of pressure ~6 cm from the ankle; the toe is 17 cm ahead of it, the heel 10 cm
   behind. People balance by ankle torque first, then hips and arms, then stepping; a body that can use a third of its
@@ -2484,9 +2484,9 @@ action std left at 0.13, so the unchanged continuation `i7fa5`/`i7fa6` is the co
 | slice / fade | 73/25% | 46/51% | 53/44% | 62/37% | 79/21% |
 | lands (side) | +9.0 yd | +0.2 yd | −0.2 yd | +4.9 yd | +8.7 yd |
 
-- **`i7fs` (landing side in metres) found a loophole:** the shots land on the line, partly from a real 2° closed face
+- **`i7fs` (landing side in meters) found a loophole:** the shots land on the line, partly from a real 2° closed face
   (a pull-fade), but mostly by striking worse: off the heel, thin and topped, a ball 12 mph slower and lower that has
-  less distance to curve. A side measured in metres pays a shorter shot for being short. Replaced by `env.land_sigma`
+  less distance to curve. A side measured in meters pays a shorter shot for being short. Replaced by `env.land_sigma`
   [deg], the same factor on the landing point's angle off the line, atan(side/carry), which a shorter shot doesn't
   change (smoke-tested only).
 - **`i7ft` (thin) worked in one stage:** 46% → 9% thin with the ball speed, smash and carry kept, and the best balance
@@ -2701,8 +2701,254 @@ By stage: the strike checkpoint (599) has the coil (hips against shoulders 45°)
 survives every later stage. The iron's full stage (`i7fa_full`, same recipe) is already at 0.93 m hands, 15 mph hand speed.
 
 Zero-shot iron policies on `driver_fa` (128 swings): contact 2–5% for `i7fa1–3`, 15% for `i7db1` at ball 0.0 (8% at 0.1), **club 74–76 mph, closest approach
-8.1–8.4 cm** (contact needs 7.0), backswing 2.0–2.1 m: the swing is intact and misses by about a centimetre.
+8.1–8.4 cm** (contact needs 7.0), backswing 2.0–2.1 m: the swing is intact and misses by about a centimeter.
 
 Smash falloff, checked against GOLF.com robot tests (carry loss, no ball speed, offset not given in inches: three-quarter toe or heel ~5 yd of carry, high 1–4,
 low 10–15): our model (`smash_sigma_toe` 2.2 cm, `smash_sigma_high` 1.1 cm, floor 1.0) loses 17% of ball speed at 1.9 cm, several times steeper, so
 the driver's ordinary 1.1 cm / 0.6 cm miss costs 14% (smash 1.26). Not changed: it would re-baseline every club.
+
+## Driver warm-started from the iron (2026-11-25)
+
+From `i7db1` model_4491 on `driver_fa` with `ball_forward` 0.0 (where the iron misses by ~1 cm), std reset to 0.25, the iron's full-swing recipe with
+balance pay but no fall penalty or termination and no carry, attack or aim pay (`post_impact_steps=60 finish_frac=0.5 impact_arm_dist=1.0 backswing_cap=2.1
+ball_speed_weight=6 backswing_weight=50 takeaway_weight=10 trail_foot_weight=200 posture_weight=40 balance_weight=100 shift_weight=20 stand_weight=10
+feet_slip_weight=10`), two 600-iteration stages (`drwa_w1`, then the same again, `drwa_w2`, std kept). Gate before moving the ball: contact ≥ 80%,
+clubhead ≥ 80 mph, hands ≥ 12 mph, lead foot still down after impact.
+
+| 256 swings, no action noise | `drwa_w1` 5090 | `drwa_w2` 5689 | old driver `drfa_bal6` 4590 |
+|---|---|---|---|
+| contact | 88% | **100%** | 100% |
+| clubhead at impact, peak | 63.5 mph, 71.9 | **85.0, 88.0** | 76, 78 |
+| hand speed at impact | 15.2 mph | **17.7** | 8 |
+| lead hand at the top, backswing | 0.96 m, 2.10 m | 0.96, 2.07 | 0.73, 1.74 |
+| shoulders behind hips | 50° | 50° | 22° |
+| weight toward the lead foot at impact | 0.65 | 0.68 | 0.50 |
+| lead sole down at impact, 0.1 s later | 98%, 94% | 70%, **81%** | 62%, 0% |
+| CoM toward the target 0.1 s after impact | −0.17 m/s | +0.04 | +0.68 |
+| strike on the face (high, heel) | +3.2 cm, +0.6 | +0.2, +1.3 | |
+| ball, smash | 55.7 mph (best 87.4), 1.01 | **102.8 (best 128.5), 1.20** | 96, 1.26 |
+| carry → total | 59 → 86 yd | **133 → 166** | 118 → 155 |
+| launch, attack, spin | 20.1°, +9.2°, 1960 rpm | 15.0°, +3.4°, 2410 | 14.3°, +2.3°, 2162 |
+| face-to-path, slice / fade | +8.5°, 76/18% | +4.6°, 30/52% | +4.9°, 17/80% |
+| strikes off the shaft | 67 of 225 | 28 of 256 | 30 of 256 |
+| falls, median fall after impact | 100%, 0.72 s | 98%, 1.48 s | 48% (trained with `fall_terminate`) |
+
+The iron's mechanics carry over (hands high, coil, a weight shift, no jump). After the first stage the club met the ball 3 cm high on the face on the way
+up, past its fastest point; the second centred it vertically, and head speed came with it: the gate passes, and with no carry, attack or landing pay it
+already outcarries every earlier driver by 15 yd, at a driver-like launch and attack with the ball still in the middle of the stance. In training the head
+speed levelled off at ~80 mph (with action noise) from about 5475; the mean reward was still creeping up. Falls are no reading yet: no fall pay, and the
+1 s training window.
+
+**Balance stages at `ball_forward` 0.0** (the user's call: launch and attack are already there, so the ball stays put), 500 iterations each, the same pay
+plus the 3 s window, `finish_low=0.6 hold_weight=20 fall_terminate` (std reset to 0.25 for the first), `fall_penalty=40` from the second.
+
+| 256 swings | `drwa_w2` 5689 | `drwa_b1` 6188 | `drwa_b2` 6687 | `drwa_d1` 7186 (+ `land_sigma=15`) |
+|---|---|---|---|---|
+| falls, median fall after impact | 98%, 1.48 s | **35%, 1.82 s** | **25%, 2.18 s** | **12%**, 1.75 s |
+| tall finishes, leaning on the club | 0%, 8% | **62%**, 8% | **67%**, 5% | **86%**, 4% |
+| clubhead at impact, hands | 85.0 mph, 17.7 | 84.8, 17.9 | 87.3, 18.0 | 86.0, 17.1 |
+| ball, smash | 102.8 mph, 1.20 | 101.0, 1.19 | 103.4, 1.21 | 103.3, 1.19 |
+| carry → total, side | 133 → 166 yd, +9.6 | 131 → 161, +16.1 | 141 → 157, **+36.9** | 132 → **167**, +6.7 |
+| launch, attack | 15.0°, +3.4° | 15.8°, +3.4° | 19.8°, +4.6° | 14.5°, +3.8° |
+| face-to-path, slice / fade | +4.6°, 30/52% | +5.6°, 43/44% | **+9.5°, 91/9%** | +3.6°, 14/65% |
+| weight toward the lead foot at impact, held finish | 0.68, 0.79 | 0.72, 0.71 | 0.71, 0.67 | 0.72, 0.72 |
+| lead sole down 0.1 s after impact, CoM toward the target | 81%, +0.04 m/s | 67%, +0.11 | 88%, +0.07 | 66%, +0.06 |
+| body speed in the finish | 0.93 m/s | 0.27 | 0.23 | 0.16 |
+
+One stage takes the falls further than the old driver's 2,600 balance iterations did (48%), at no speed. The second keeps going (25% falls, 67% tall,
+the lead foot back down 88% of the time 0.1 s after impact), but its training episode length levelled off from ~6350, and the face opened
+(+0.8° → +5.2° at impact, path unchanged): 91% slices, landing 37 yd right, launch +4° and spin +800 rpm with it, so more carry (141 yd) and less run.
+Nothing in this recipe pays for direction (no `aim_sigma`, `land_sigma` or `carry_aim`), so the face is free to drift, and opening it adds loft, the
+old "lofted or square" trade. Film: `media/..._drwa_b2` (with `side.mp4`).
+
+`land_sigma=15` from 6687 (500 iterations, `drwa_d1`; looser than the old driver's 8, which at 15° off the line would have left ~3% of the ball pay):
+the face closes to −1.9° (face-to-path +3.6°), slices 91% → 14%, the shots land 7 yd right, launch and spin go back to stage 1's (14.5°, 2258 rpm),
+and the total is the best yet (167 yd). Balance improved with it rather than paying for it (12% falls, 86% tall), at the same speed. Strikes off the
+shaft rose to 35 of 256. Training reward and episode length levelled off over the last ~200 iterations. In the bag (`scripts/bag.py`, 512 swings):
+carry 133 ± 31 yd, total 168, side +10.3 ± 14.4 yd, 12% falls (was `drfa_bal6`: 120 ± 26, 156, +8.1 ± 7.1, 48%); the spread is wide, a tenth of
+the drives carrying under ~90 yd. Film: `media/..._drwa_d1` (with `side.mp4`).
+
+## A larger sweet spot for the driver, a longer backswing, strike pay (2026-11-29)
+
+Why the driver carries only 1.24 × the 7-iron (PGA 1.60, LPGA 1.56): ball speed is 1.08 × the 7-iron's (PGA 1.39), half from head speed (1.08 against
+1.25 PGA, 1.23 LPGA, 1.18 amateur) and half from smash (driver 1.19, 7-iron 1.20: 81% and 90% of their ceilings). The smash falloff was the same in
+cm for every club and several times steeper than published driver figures, 14% of the drives came off the hosel (recorded as "shaft": the ball overlaps
+the head box but the shaft is nearer), and the backswing sat on its pay cap (2.11 m against `backswing_cap` 2.1; the 7-iron 1.84 against 1.8).
+
+**Per-club sweet spot.** `smash_sigma_toe`/`smash_sigma_high` default to None and come from the club (`sweet_toe`, `sweet_high` in `clubs.py`).
+Irons keep 2.2 / 1.1 cm. The driver's 4.0 / 2.0 cm fits the published rules of thumb (half an inch toe or heel: 0.05–0.10 smash lost, an inch:
+0.10–0.15; the Gaussian gives 0.045 and 0.156); the old values gave 0.13 and 0.35. Up-down keeps the 2:1 face shape (no offsets in the data:
+GOLF.com's robot lost 1–4 yd high, 10–15 yd low). Re-scoring `drwa_d1` 7186 under it, same swings, nothing trained:
+
+| 256 swings | old falloff | driver falloff |
+|---|---|---|
+| ball, smash, smash p10 | 103.3 mph, 1.19, 1.01 | **114.1, 1.31, 1.13** |
+| carry → total, side | 132 → 167 yd, +6.7 | **154 → 186**, +9.1 |
+
+Every driver number logged before this reads ~10% slow on ball speed. Then two stages from 7186 in parallel, one change each (500 iterations,
+`drwb.sh` recipe with `fall_penalty=40 land_sigma=15`): `backswing_cap=2.4` (`drwa_bs1`) and `strike_pow=1` (`drwa_sp1`).
+
+| 256 swings, driver falloff | start 7186 (re-scored) | `backswing_cap=2.4` 7685 | `strike_pow=1` 7685 |
+|---|---|---|---|
+| backswing, clubhead at impact | 2.11 m, 86.0 mph | 2.12, 87.0 | 2.12, 84.4 |
+| ball, smash, smash p10 | **114.1 mph, 1.31, 1.13** | 111.2, 1.28, 1.13 | 112.2, **1.33, 1.19** |
+| hosel ("shaft") strikes | 35 of 256 | 41 | 50 |
+| carry → total, side | **154 → 186 yd**, +9.1 | 145 → 182, +7.0 | 143 → 185, +3.8 |
+| falls, tall finishes | **12%, 86%** | 20%, 60% | 17%, 72% |
+
+Neither beats the start. The backswing doesn't grow when its pay does: at the top the waist (bend −74° of −75°, twist on its stop), both
+wrists, the lead arm's twist axis and both knees sit on their joint stops, most at full effort (`top_limits.py` on the `drwa_d1` dump): the
+driver's backswing is out of range of motion, so more head speed needs a body change, not more pay. Strike pay centres the good strikes (smash
+p10 1.13 → 1.19) but not the hosel ones, which under the driver's falloff lose little (a 3 cm heel miss keeps smash ~1.27). Both lose balance
+and their training reward drifted down from the first iteration; there is no control stage under the new falloff, so part of that may be
+continued training past the plateau rather than the change. **The driver stays `drwa_d1` model_7186:** bag (512 swings) carry 156 ± 28 yd,
+total 187, side +12.8 ± 16.5 yd, 12% falls; driver ÷ 7-iron carry 1.46 (PGA 1.60, LPGA 1.56).
+
+## Same-length irons and wedges (2026-11-29, nothing trained)
+
+The user's call: every iron and wedge at the 7-iron's length for now (`body="7iron_arm"` in `clubs.py`: loft, smash and TrackMan spin row change;
+GW, SW and LW take PW's spin row and an extrapolated smash). `i7db1` model_4491 swings each untrained, 512 swings (`scripts/bag.py`, bag rows
+replace the old ones; the own-length `pwfa_c1` PW row, 71 yd and 48% tall, gives way to `pw7`). The swing is identical, so contact (100%) and
+falls (8%) are too; only the flight changes.
+
+| club (loft) | 5i (24°) | 6i (28°) | 7i (34°) | 8i (38°) | 9i (42°) | PW (46°) | GW (50°) | SW (56°) | LW (60°) |
+|---|---|---|---|---|---|---|---|---|---|
+| carry ± SD [yd] | 133 ± 15 | 123 ± 13 | 107 ± 10 | 98 ± 9 | 89 ± 7 | 79 ± 6 | 70 ± 5 | 57 ± 4 | 49 ± 4 |
+| total [yd] | 135 | 124 | 106 | 96 | 87 | 76 | 67 | 53 | 44 |
+| side ± SD [yd] | +0.9 ± 9.7 | −0.4 ± 8.3 | −1.6 ± 6.5 | −2.0 ± 5.6 | −2.1 ± 4.9 | −2.1 ± 4.2 | −1.9 ± 3.6 | −1.5 ± 3.0 | −1.2 ± 2.6 |
+| ball [mph], lands at | 100, 50° | 99, 54° | 96, 58° | 96, 61° | 94, 63° | 91, 65° | 88, 66° | 86, 69° | 84, 71° |
+
+Gaps of 8–13 yd from 5-iron to LW (16 between 6- and 7-iron). With the driver (156 carry, 187 total) the bag covers 49–187 yd in full swings;
+inside ~45 yd every full club flies over the green, which is what the partial wedge is for. A dry run of `par4_1` (`play_hole.py --dry`,
+launches drawn from these rows) shows it: with only full swings, the caddie hits LW back and forth across the green to the 10-stroke cap.
+
+## Partial wedge: a commanded carry (2026-11-29/30)
+
+The first goal-conditioned policy (CLAUDE.md Stage 4): the SW (57 yd full) told a carry to hit. `env.carry_cmd` samples a command per episode
+(+1 observation, cmd / 50 m; `widen_obs.py` gave `i7db1` 4491 a zero-weight input for it); `env.carry_cmd_weight` pays
+1 / (1 + ((carry − cmd)/σ)²) × the ball pay's quality factors (aim, land, thin, fat), split between impact and the upright finish like the
+ball pay. Recipe (`wedge_chain.sh`): `pwfa_bal1`'s balance terms plus `i7db1`'s strike terms, with ball speed, backswing and clubhead-speed
+pay off, `impact_arm_dist=0.4` (short swings must count), `carry_cmd_weight=200` (about the old ball pay), σ 5.5 yd, std 0.25 at the start.
+Two chains of 3 × 500: **A** commands 43–57, then 23–57, then 10–57 yd; **B** 10–57 yd throughout. Each stage is evaluated on 256 swings
+commanded 10–57 yd.
+
+| 256 swings, commands 10–57 yd | A s1 | A s2 | A s3 | B s1 | B s2 | B s3 |
+|---|---|---|---|---|---|---|
+| mean carry for commands 10–20 / 30–40 / 50–57 yd | 49 / 50 / 51 | 47 / 47 / 49 | 47 / 47 / 48 | 48 / 47 / 49 | 48 / 47 / 49 | 48 / 49 / 50 |
+| yd of carry per yd commanded | 0.05 | 0.05 | 0.03 | 0.02 | 0.01 | 0.03 |
+| mean miss (bias) [yd] | 17 (+16) | 15 (+13) | 16 (+13) | 16 (+14) | 16 (+14) | 17 (+15) |
+| falls | 4% | 0% | 2% | 6% | 5% | 1% |
+
+Neither uses the command: both learn one shorter swing (57 → 47–49 yd) that splits the difference, and balance holds (0–6% falls). Likely
+cause: σ 5.5 yd makes the pay flat for far misses (a 48-yd carry for a 15-yd command earns 3% of full pay, 8 yd shorter earns ~2 points
+more per episode), so the command's gradient drowns in the balance terms' noise. The strike reads 36–62% "thin" here; that is the loft,
+not the swing: the untrained policy's leading edge meets the ball at +4 mm on every club, below the 7-iron's thin line (7.8 mm at 39°
+dynamic loft) and above the SW's (2.6 mm at 61°), so the same strike is 66% good with the 7-iron and 20% with the SW.
+
+**Softer pay, the input's scale, and mishits (2026-11-30).** σ 16 yd (then 9, 4.4 planned) from B's last checkpoint, std 0.25 (`swc`)
+or 0.35 (`swd`): after one stage carry is still flat (49–52 yd for every command, 0.03–0.04 yd per yd). The first layers show why the
+command is ignored: the critic's weight on the new input grew to 0.97 (other inputs ~1.2–1.5) while the actor's stayed at 0.02–0.04.
+rsl_rl's running normalizer had seen 1.5e8 samples, so the input `widen_obs.py` added kept its starting mean 0 / std 1 (0.19 / 0.89
+after 2,000 iterations; true 0.61 / 0.25): the actor saw it at a quarter of every other input's scale and offset. `scripts/set_obs_norm.py`
+sets the true stats and rescales the first layer (outputs unchanged to 2e-6); with it (`swe` from B, `swf` from the 7-iron policy, σ 16 yd)
+the actor's weight rose only 0.009 → 0.021 in 300 iterations, and both runs ended with the session there. They showed how the policy had
+been shortening its shots all along: by mishitting. Club speed stays at full (75–79 mph) while smash falls 1.11 → 1.01, the ball struck
+2.6 cm toward the heel and 2 cm high on the face; `swf`, starting from the clean-striking policy (0.8 / 0.4 cm), drifted to 1.8 / 1.3 cm
+in 300 iterations. The turf cost nothing (ball speed kept through the turf 1.00). `strike_pow=1` (pay × the sweet-spot factor: 0.92 for
+the untrained wedge's strikes, ~0.04 for those mishits), from the 7-iron policy with the normalizer fixed, σ 16 yd, command pay 200
+(`swg`) or 400 (`swh`):
+
+| 256 swings, commands 10–57 yd | `swg` s1 | `swh` s1 |
+|---|---|---|
+| strike: heel / high | +0.3 / +0.4 cm | −0.2 / +0.1 cm |
+| smash (SW max 1.15) | 1.09 | 1.11 |
+| mean carry for commands 10–20 / 30–40 / 50–57 yd | 52 / 53 / 54 | 55 / 55 / 56 |
+| falls | 7% | 9% |
+
+The strikes are centred again and the carry is still flat, now near full. A carry asked for and paid at impact doesn't teach a shorter
+swing: the strike is tuned to the full swing, so swinging a little softer costs strike quality before it gains distance, and the
+small changes PPO tries never reach a good short swing. Stopped after stage 1 for the clock-face backswing (next).
+
+**Clock-face backswing (2026-11-30).** Command the backswing instead of the carry, as a golfer's 9-o'clock / 10:30 swing:
+`env.backswing_cmd` samples a top (clubhead-ball distance) per episode, 0.5–1.84 m (+1 observation, cmd / 2 m, the normalizer set to
+its true mean 0.585 and std 0.193 with `widen_obs.py --mean --std`); the backswing pay pays winding up to it in place of
+`backswing_cap`, and `env.overswing_weight` charges per m per second the clubhead is farther from the ball than the command before
+impact. The full-swing recipe stays (`i7db1`'s, ball pay 6, finish half, impact_arm 0.4), from the 7-iron policy, std 0.25
+(`clock_chain.sh`). After one stage, overswing 500 (`cka`) or 1500 (`ckb`): the top stays at 1.79–1.82 m for every command (0.62 m past
+it on average) and carry is flat (54–59 yd) — even though in `ckb` the charge was ~47 per second of training and the mean reward fell
+from ~200 to ~80, so a uniformly shorter backswing would have paid, and it moved only 1.82 → 1.78 m in 500 iterations.
+
+**PPO's learning rate sits on its floor.** rsl_rl's adaptive schedule divides the rate by 1.5 whenever a minibatch's KL to the rollout
+policy exceeds 2 × `desired_kl` (0.01) and stops at 1e-5. `Loss/learning_rate` is 1e-5 for 85–100% of every fine-tune checked since
+`i7fa4` (2,495): `i7ft1`, `i7db1`, `drwa_w1`, `drwa_d1`, `cka`, `ckb` (`i7fa2` at 1,500–2,000: 3–5e-5). A checkpoint's optimizer carries
+its rate, so each chained stage starts on the floor. The KL is measured against the action noise, and at std 0.25 a given change in the
+mean actions costs 16× the KL it would at std 1 (the scale `desired_kl` 0.01 is usually tuned for). One optimizer and rate serve actor
+and critic, so the critic can't follow a new reward term either (value loss 700–2,500 through `cka`/`ckb`). Every fine-tune since has
+been learning at 1/50 of the configured rate: progress there (the driver's balance stages) was real but slow, and a new input or a
+different swing was out of reach. Diagnostics next: `ckb`'s stage with `agent.algorithm.desired_kl` 0.05 (`ckc`) and 0.15 (`ckd`).
+
+| one stage from the 7-iron policy, overswing 1500 | `ckb` (`desired_kl` 0.01) | `ckc` (0.05) | `ckd` (0.15) |
+|---|---|---|---|
+| learning rate at the end | 1e-5 | 2.5e-4 | ~1e-3 |
+| training: top of the backswing, its miss from the command | 1.78 m, 0.64 m | 1.6 m, 0.46 m (falling) | 1.1 m, **0.12 m** |
+| eval carry for commands 0.5–0.77 m / 1.57–1.84 m | 58 / 57 yd | 56 / 59 yd | **6 / 26 yd** (r 0.88) |
+| eval contact, falls, tall | 100%, 13%, — | 100%, 7%, 92% | 61%, 71%, 28% |
+| eval clubhead, action std | 78 mph, 0.24 | 66 mph, 0.25 | 29 mph, 0.47 |
+
+The learning rate was the wall: off the floor, the policy follows the command. 0.15 learns it in one stage but the steps are too big for
+the swing (the noise learns too and doubles; deterministic, it stops 0.5 m short of the command); 0.05 keeps the swing and was closing on
+the command when the stage ended. Next (user's call): `ckc` continued at 0.05 (`cke`) and `ckd` with its noise reset to 0.25 at 0.05
+(`ckf`), 3 × 500 each.
+
+**At a working learning rate (2026-11-30, `cke`, `ckf`).** `clock_chain.sh` stages with `agent.algorithm.desired_kl=0.05`, overswing
+1500, each evaluated on 256 swings commanded 0.5–1.84 m (each band spans ~0.27 m of command, so its SD includes ~2 yd of commanded
+spread):
+
+| 256 swings, commands 0.5–1.84 m | `cke` s1 | `cke` s2 | `cke` s3 | `ckf` s1 | `ckf` s2 | `ckf` s3 |
+|---|---|---|---|---|---|---|
+| mean carry, commands 0.5–0.77 / 0.77–1.04 / 1.04–1.3 / 1.3–1.57 / 1.57–1.84 m [yd] | 44/45/47/47/47 | 19/26/35/41/42 | 17/25/35/43/45 | 15/25/38/47/46 | 16/26/35/43/44 | 16/29/38/43/46 |
+| yd of carry per m commanded (r) | 3 (0.32) | 23 (0.93) | 28 (0.94) | 32 (0.93) | 27 (0.93) | 27 (0.92) |
+| top's miss from the command (mean) [m] | 0.31 (+0.05) | 0.17 (−0.08) | 0.12 (−0.08) | 0.06 (−0.04) | 0.08 (−0.08) | 0.11 (−0.08) |
+| falls, tall finishes | 1%, 96% | 1%, 99% | **0%, 100%** | 4%, 96% | 2%, 98% | 2%, 98% |
+| offline p90 | 6.4° | 6.0° | **4.0°** | 9.3° | 8.5° | 5.7° |
+| strike good / fat / thin / top | 40/24/36/0 | 12/4/74/10 | **48/12/40/0** | 22/53/24/1 | 27/26/43/4 | 37/26/36/1 |
+| lead hand at impact | 10.7 mph | 10.1 | 9.5 | 4.9 | 4.4 | 4.1 |
+
+Both now follow the command. `cke` learned it in its second stage (the first matched the top but kept the carry with a faster
+downswing); `ckf` had it from its first and held it. By the third stage they match: carry 16–17 yd at the shortest backswing to 45–46 at
+the longest, levelling off from ~1.4 m (the full SW carries 57: the partial swing's longest is a slower swing), with the top ~0.08 m short
+of the command. `cke` s3 is the cleaner golfer: no falls, every finish tall, the straightest and best-struck shots, its CoM off the
+feet 4% of the finish (`ckf` 7%), and its hands moving at 10 mph through impact where `ckf`'s stall at 4 mph with the club flipping past
+them (`ckd`'s 0.15 stage taught that).
+
+**Gate and calibration** (`bag.py --bs_cmds 0.6,0.9,1.2,1.5,1.8`, 512 swings per fixed command, stage 3 of each):
+
+| backswing commanded | `cke` s3 carry / total / side [yd] | falls | `ckf` s3 carry / total / side [yd] | falls |
+|---|---|---|---|---|
+| 0.6 m | 14.6 ± 2.1 / 19.5 / +0.1 ± 1.0 | 0% | 15.4 ± 2.2 / 20.2 / −1.3 ± 1.3 | 1% |
+| 0.9 m | 25.3 ± 2.9 / 30.7 / −0.8 ± 1.2 | 0% | 27.6 ± 3.2 / 31.7 / −1.2 ± 1.5 | 0% |
+| 1.2 m | 36.2 ± 3.5 / 39.8 / −0.9 ± 1.3 | 0% | 39.2 ± 3.9 / 41.5 / −0.8 ± 1.8 | 1% |
+| 1.5 m | 43.2 ± 3.9 / 45.1 / −1.0 ± 1.4 | 0% | 42.5 ± 2.5 / 43.6 / +0.3 ± 1.9 | 0% |
+| 1.8 m | 43.8 ± 3.8 / 44.8 / −0.2 ± 1.4 | 1% | 44.8 ± 3.4 / 45.3 / −0.3 ± 2.4 | 2% |
+
+Both pass the gate: carry rises with the backswing, its SD is at most 3.9 yd per command, falls at most 2%, contact 99–100%.
+`cke` s3 (model_6487) is the bag's `sw_partial`: it is as precise in length and tighter in direction, it doesn't fall, and its swing
+is the less flippy one. Its 1.8 m row flies no further than 1.5 m, so the caddie interpolates over 0.6–1.5 m only (`course/play.py`
+drops rows that stop gaining): approaches of ~20–45 yd. One `record_swings.py` crashed in Kit (0xC0000005, the second of two runs
+started together) and passed on a rerun.
+
+## First hole played live (2026-11-30, `par4_1`, seed 1)
+
+`scripts/play_hole.py --hole par4_1 --seed 1`: the caddie plans from `bag.json`, one `play_shot.py` per stroke swings the club's policy
+in Kit with the hole drawn around the golfer, and the course flight (bounce and roll on each surface) goes into the tracer.
+
+| stroke | club | from | carry | ends |
+|---|---|---|---|---|
+| 1 | driver (`drwa_d1` 7186), aim −3.5° | tee, 302 yd | 182 yd | fairway, 214 yd out and 7 yd left, 88 yd to go |
+| 2 | 9-iron (`i7db1` 4491), aim +7.2° | fairway, 88 yd | 89 yd | green, 2 yd short and 3 yd left (11 ft) |
+| 3 | putts (`am90`) | green, 11 ft | | 2 putts |
+
+Par. Aim is the heading on the hole (0° straight down it): from the drive's spot 7 yd left, the pin is 5.7° right, plus 1.4° for
+the 9-iron's mean miss (2.1 yd left at 87 yd). Two bugs surfaced on the first run, both in `play_shot.py`:
+code after `with launch_simulation(...)` never runs (Kit's shutdown ends the process), and `sim.set_camera_view` can't move a
+headless video's camera after the first view (CLAUDE.md Known traps). Film and map: `media/2026-11-30_hole_par4_1_s1/`.

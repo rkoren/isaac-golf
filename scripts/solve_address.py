@@ -178,7 +178,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
 
         # hands where a golfer holds them; the ball is derived from this
         cost = 20.0 * torch.sum((lead - hand_target) ** 2, dim=-1)
-        if not club.tee:  # ball on the ground: the sole rests on it, so hold the head height to the millimetre
+        if not club.tee:  # ball on the ground
             cost += 400.0 * (lead[:, 2] - hand_target[2]) ** 2
         # both feet flat on the ground, toes forward
         for f in (fl, fr):
