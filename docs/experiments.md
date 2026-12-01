@@ -2951,4 +2951,31 @@ in Kit with the hole drawn around the golfer, and the course flight (bounce and 
 Par. Aim is the heading on the hole (0° straight down it): from the drive's spot 7 yd left, the pin is 5.7° right, plus 1.4° for
 the 9-iron's mean miss (2.1 yd left at 87 yd). Two bugs surfaced on the first run, both in `play_shot.py`:
 code after `with launch_simulation(...)` never runs (Kit's shutdown ends the process), and `sim.set_camera_view` can't move a
-headless video's camera after the first view (CLAUDE.md Known traps). Film and map: `media/2026-11-30_hole_par4_1_s1/`.
+headless video's camera after the first view (CLAUDE.md Known traps). Film and map: `media/2026-11-30_hole_par4_1_s1/`. In that cut the
+ball and tracer part at the strike: the sim ball flies straight at launch speed, gravity-free, while the tracer is the computed flight
+played over a fixed 3.5 s. Refilmed (same seed, same shots: each stroke replays exactly) with the sim ball hidden after the strike and
+a real-size visual ball on the tracer's tip, real time for shots at rest within 2.5 s, and the camera closing in on the
+ball where it stops, the pin behind it: `media/2026-11-30_hole_par4_1_s1_ball/`.
+
+## Driver fine-tunes at a working learning rate (2026-11-30, `drwa_kc1`, `drwa_ks1`)
+
+`drwa_d1` 7186 + one 500-iteration stage of its own recipe (`drwb.sh`: balance terms, `fall_penalty=40 land_sigma=15`) with
+`agent.algorithm.desired_kl=0.05`: the control (`drwa_kc1`) and with `strike_pow=1` (`drwa_ks1`, at the floor it was `drwa_sp1`).
+The rate left the floor in both (1e-5 → 1.7e-4 by the end). 512 swings each, the same code and settings:
+
+| 512 swings | 7186 (start) | `drwa_kc1` 7685 | `drwa_ks1` 7685 |
+|---|---|---|---|
+| falls, tall finishes | 12%, 86% | 8%, 68% | **6%, 88%** |
+| ball, club [mph] | 114.7, 89.7 | 115.5, 88.8 | 114.3, 85.8 |
+| smash (p10) | 1.31 (1.12) | 1.34 (1.19) | **1.37 (1.27)** |
+| struck by the shaft | 13% | 39% | 23% |
+| launch, dynamic loft, attack | **14.5°, 16.4°, +3.6°** | 11.1°, 12.7°, +1.9° | 12.5°, 14.2°, +3.0° |
+| carry (p10), total | **156 (119)**, 187 yd | 139 (103), 189 yd | 143 (113), 188 yd |
+| slices, offline p90 | 12%, 5.3° | 15%, 4.8° | 13%, 5.3° |
+
+At a working rate the stage does what its reward says: balance and strike improve (with `strike_pow` the most: half the falls, the
+cleanest strikes, tall finishes kept), and the loft goes, because nothing in the recipe pays for it: launch drops 2–3.5° and carry
+13–17 yd. Totals hold only through the roll, and a 23–25° landing is outside the fairway fit (32–45°), so judge on carry. The same
+`strike_pow=1` stage at the floor (`drwa_sp1`) read 17–20% falls: that verdict was the learning rate, not the reward. The bag keeps 7186
+(the caddie needs the distance). Next, if wanted: `drwa_ks1`'s stage with loft pay kept on, as the driver's own recipe had it
+(`carry_weight=2 carry_aim aim_sigma=15`, carry paid at impact).

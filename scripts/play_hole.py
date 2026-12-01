@@ -45,7 +45,7 @@ hole = Hole.load(args.hole)
 caddie = Caddie(hole)
 bag = caddie.bag
 rng = np.random.default_rng(args.seed)
-out = Path(args.out) if args.out else REPO / "media" / f"{time.strftime('%Y-%m-%d')}_hole_{hole.name}_s{args.seed}{'_dry' if args.dry else ''}"
+out = Path(args.out).resolve() if args.out else REPO / "media" / f"{time.strftime('%Y-%m-%d')}_hole_{hole.name}_s{args.seed}{'_dry' if args.dry else ''}"
 out.mkdir(parents=True, exist_ok=True)
 work = REPO / "logs" / "holes" / out.name  # each shot's clip, outcome and Kit log (media/ keeps the film and map)
 clips: list[Path | None] = []  # one per swing, in order (stroke numbers skip penalties)
@@ -182,6 +182,6 @@ if not args.dry:
     index = REPO / "media" / "index.md"
     rel = out.relative_to(REPO / "media").as_posix()
     files = " ".join(f"[{n}]({rel}/{n})" for n in ("hole.mp4", "hole.html") if (out / n).exists())
-    with index.open("a", encoding="utf-8") as f:
+    with index.open("a", encoding="utf-8", newline="\n") as f:
         f.write(f"| {time.strftime('%Y-%m-%d')} | hole | {hole.name} | seed {args.seed}, putting {args.skill} | {summary} | {files} |\n")
 print(f"[play_hole] {out}")

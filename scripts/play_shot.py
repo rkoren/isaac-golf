@@ -106,12 +106,43 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     runner.load(str(ckpt))
     policy = runner.get_inference_policy(device=u.device)
 
+    # the sim ball flies straight and gravity-free (the policy may see it), so after the strike it is hidden and a visual-only
+    # ball rides the tracer's tip
+    import isaaclab.sim as sim_utils
+    from isaaclab.markers import VisualizationMarkers, VisualizationMarkersCfg
+    from pxr import UsdGeom
+
+    from envs.golf.golf_env_cfg import BALL_COLOR, BALL_GLOW, BALL_R
+
+    shown_ball = VisualizationMarkers(VisualizationMarkersCfg(prim_path="/Visuals/ShotBall", markers={"ball": sim_utils.SphereCfg(
+        radius=1.0, visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=BALL_COLOR, emissive_color=BALL_GLOW))}))
+    shown_ball.set_visibility(False)
+    sim_ball = [UsdGeom.Imageable(p) for p in u.sim.stage.Traverse() if p.GetName() == "Ball"]
+    print(f"[play_shot] sim ball prims: {[str(b.GetPath()) for b in sim_ball]}", flush=True)
+    flying = False
+
+    def tracer_tip() -> torch.Tensor:
+        """where env._draw_tracer's line will end in the next frame (it draws, then the video captures, then we move the ball)"""
+        path, dt, t_flight = u.flight_path
+        shown = min(1.0, (u.trace_step + 1) * u.step_dt / u.cfg.tracer_flight_s) * t_flight
+        k = min(shown / dt, len(path) - 1)
+        lo = min(int(k), len(path) - 2)
+        return torch.lerp(path[lo], path[lo + 1], k - lo)
+
     bx, by = (float(v) for v in u.cfg.ball_pos[:2])
     # down the line, behind the golfer (who faces +X and hits toward +Y)
     eye0, look0 = (bx - 0.15, by - 3.25, 1.4), (bx, by + 1.45, 0.5)
     set_view(u, eye0, look0)
-    eye1 = look1 = None
-    moved, hold, ease = 0, 40, 60  # steps: stay on the finish, then follow the ball out
+    eye1 = look1 = eye2 = look2 = None
+    cam, zoom_from = [eye0, look0], None
+    since, hold, ease, zoom = 0, 40, 60, 45  # steps: stay on the finish, follow the ball out, close in where it stops
+
+    def view(eye, look):
+        set_view(u, eye, look)
+        cam[:] = [eye, look]
+
+    def eased(x):
+        return 0.5 - 0.5 * np.cos(np.pi * min(max(x, 0.0), 1.0))
     obs = env.get_observations()
     with torch.inference_mode():
         for t in range(int(u.max_episode_length) + 5):
@@ -126,16 +157,39 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                     base = u.tee_pose[0, :3].clone()
                     base[2] -= float(state[6])
                     u.flight_path = (base + pts, shot["dt"], shot["times"]["rest"])
+                    u.cfg.tracer_flight_s = min(shot["times"]["rest"], 2.5)  # real time if it leaves the zoom room in the 4 s
+                    for b in sim_ball:
+                        b.MakeInvisible()
+                    flying = True
                     rx, ry = (float(v) for v in shot["path_local"][-1, :2])
                     d = float(np.hypot(rx, ry))
                     eye1 = (bx + 0.25 * rx, by - 6.0 - 0.05 * d, 3.0 + 0.12 * d)
                     look1 = (bx + 0.75 * rx, by + 0.75 * ry, 0.0)
+                    # where it stops, from behind the ball on its line to the pin, framing the ball and the flagstick
+                    rest = np.array([bx + rx, by + ry])
+                    pin = hole.to_local(hole.pin[None], np.array(args.ball), args.aim)[0] + np.array([bx, by])
+                    to_pin = pin - rest if np.linalg.norm(pin - rest) > 0.3 else np.array([rx, ry + 1e-6])
+                    fx, fy = to_pin / np.linalg.norm(to_pin)
+                    eye2 = np.array([rest[0] - 2.2 * fx + 0.45 * fy, rest[1] - 2.2 * fy - 0.45 * fx, 0.55])
+                    dirs = [p - eye2 for p in (np.array([*rest, BALL_R]), np.array([*pin, 2.1]))]  # the ball and the flag's top
+                    aim2 = sum(v / np.linalg.norm(v) for v in dirs)
+                    look2 = tuple(eye2 + 5.0 * aim2 / np.linalg.norm(aim2))
+                    eye2 = tuple(eye2)
                     result |= {"rest": shot["rest"].tolist(), "surface": SURFACES[shot["surface"]], "carry": shot["carry"]}
-            if eye1 is not None and moved < hold + ease:
-                moved += 1
-                s = 0.5 - 0.5 * np.cos(np.pi * max(moved - hold, 0) / ease)
-                if moved > hold:
-                    set_view(u, lerp(eye0, eye1, s), lerp(look0, look1, s))
+            if flying:  # the real ball's size wherever the camera is: the tracer shows the flight
+                tip = tracer_tip() + torch.tensor([0.0, 0.0, BALL_R], device=u.device)
+                shown_ball.visualize(translations=tip[None], scales=torch.full((1, 3), BALL_R, device=u.device))
+                shown_ball.set_visibility(True)
+            if eye1 is not None:
+                since += 1
+                at_rest = int(np.ceil(u.cfg.tracer_flight_s / u.step_dt)) + 6
+                if since > at_rest:
+                    zoom_from = zoom_from or tuple(cam)
+                    s = eased((since - at_rest) / zoom)
+                    view(lerp(zoom_from[0], eye2, s), lerp(zoom_from[1], look2, s))
+                elif hold < since <= hold + ease:
+                    s = eased((since - hold) / ease)
+                    view(lerp(eye0, eye1, s), lerp(look0, look1, s))
             if bool(dones[0]):
                 break
             result["fell"] |= bool(u.fallen[0])  # before the episode's end resets it
